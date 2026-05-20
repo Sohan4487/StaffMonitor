@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Staff Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0b0e14;
+    --surface:  #12161f;
+    --card:     #181d28;
+    --border:   #232b3a;
+    --border2:  #2d3748;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --accent:   #3b82f6;
+    --accent2:  #60a5fa;
+    --green:    #22c55e;
+    --red:      #ef4444;
+    --yellow:   #eab308;
+    --purple:   #a855f7;
+    --orange:   #f97316;
+    --cyan:     #06b6d4;
+    --pink:     #ec4899;
+
+    /* Status colors */
+    --s-working:    #22c55e;
+    --s-phone:      #f97316;
+    --s-sleeping:   #ef4444;
+    --s-eating:     #eab308;
+    --s-drinking:   #a855f7;
+    --s-stretching: #06b6d4;
+    --s-idle:       #94a3b8;
+    --s-absent:     #475569;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Login ── */
+  #login-screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg);
+    z-index: 1000;
+  }
+  .login-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 48px 40px;
+    width: 380px;
+    text-align: center;
+  }
+  .login-box h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+  .login-box p  { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+  .login-box input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    margin-bottom: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .login-box input:focus { border-color: var(--accent); }
+  .login-error { color: var(--red); font-size: 13px; margin-bottom: 12px; min-height: 20px; }
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── App Shell ── */
+  #app { display: none; }
+  #app.visible { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(1.3)} }
+  .logo-text { font-size: 15px; font-weight: 600; }
+  .logo-sub  { font-size: 12px; color: var(--muted); }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .fps-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    background: var(--border);
+    color: var(--muted);
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .alert-btn {
+    position: relative;
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .alert-btn:hover { border-color: var(--accent); }
+  .alert-dot {
+    position: absolute; top: -4px; right: -4px;
+    width: 8px; height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    display: none;
+  }
+  .logout-btn {
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .logout-btn:hover { color: var(--text); border-color: var(--border2); }
+
+  /* ── Nav Tabs ── */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    gap: 4px;
+  }
+  .tab {
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+  /* ── Content ── */
+  .content {
+    flex: 1;
+    padding: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* ── Panels ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Stats Row ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-value { font-size: 32px; font-weight: 600; margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .stat-sub   { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Live Grid ── */
+  .live-layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 20px;
+  }
+  .camera-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 16/9;
+    position: relative;
+  }
+  .camera-card img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .camera-label {
+    position: absolute; bottom: 12px; left: 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+  .camera-placeholder {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .camera-placeholder svg { width: 48px; height: 48px; opacity: 0.4; }
+
+  /* ── Person Cards ── */
+  .persons-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 560px;
+  }
+  .persons-panel-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .persons-list { overflow-y: auto; flex: 1; }
+  .person-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  .person-card:last-child { border-bottom: none; }
+  .person-card:hover { background: rgba(255,255,255,0.03); }
+  .person-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--border2);
+    flex-shrink: 0;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .person-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .person-info { flex: 1; min-width: 0; }
+  .person-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .person-uid  { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Profiles Panel ── */
+  .profiles-toolbar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+  .search-box {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .filter-select {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+  .profiles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  .profile-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .profile-card:hover { border-color: var(--border2); }
+  .profile-photo-wrap {
+    position: relative;
+    height: 160px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .profile-photo-wrap img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .profile-photo-placeholder {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px;
+    color: var(--border2);
+  }
+  .profile-status-badge {
+    position: absolute; top: 10px; right: 10px;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .profile-body { padding: 16px; }
+  .profile-uid { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .profile-name { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .profile-role { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+  .profile-actions { display: flex; gap: 8px; }
+  .btn-sm {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: var(--surface);
+    color: var(--text);
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-sm.danger { color: var(--red); }
+  .btn-sm.danger:hover { border-color: var(--red); background: rgba(239,68,68,0.08); }
+
+  /* ── Analytics Panel ── */
+  .analytics-controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    align-items: center;
+  }
+  .date-input {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .date-input:focus { border-color: var(--accent); }
+  .btn-outline {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent2); }
+
+  /* Analytics Table */
+  .analytics-table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .analytics-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .analytics-table th {
+    background: var(--surface);
+    color: var(--muted);
+    font-weight: 500;
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .analytics-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .analytics-table tr:last-child td { border-bottom: none; }
+  .analytics-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .progress-bar-wrap {
+    background: var(--border);
+    border-radius: 4px;
+    height: 6px;
+    width: 80px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s; }
+  .hours-cell {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .activity-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  /* Activity Timeline */
+  .timeline-section { margin-top: 24px; }
+  .timeline-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+  .timeline-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .timeline-list { max-height: 320px; overflow-y: auto; }
+  .timeline-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .timeline-item:last-child { border-bottom: none; }
+  .timeline-time { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); width: 90px; flex-shrink: 0; }
+  .timeline-status { flex: 1; }
+  .timeline-dur { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  /* ── Activity Log Timeline in analytics for a person ── */
+  .person-select-wrap { margin-bottom: 20px; }
+  .person-select {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+    min-width: 220px;
+  }
+
+  /* ── Alerts Panel ── */
+  .alerts-list { display: flex; flex-direction: column; gap: 12px; }
+  .alert-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--red);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    transition: opacity 0.3s;
+  }
+  .alert-card.read { opacity: 0.5; border-left-color: var(--border2); }
+  .alert-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .alert-body { flex: 1; }
+  .alert-msg  { font-size: 14px; font-weight: 500; }
+  .alert-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .alert-read-btn {
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .alert-read-btn:hover { color: var(--text); border-color: var(--text); }
+
+  /* ── Settings Panel ── */
+  .settings-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    max-width: 560px;
+  }
+  .settings-section h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .settings-section p  { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 6px; display: block; }
+  .form-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  .form-msg { font-size: 12px; margin-top: 8px; min-height: 18px; }
+  .form-msg.ok  { color: var(--green); }
+  .form-msg.err { color: var(--red); }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 500;
+    display: none;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 32px;
+    width: 440px;
+    max-width: 95vw;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal h2 { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  .modal .modal-uid { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+  .modal-photo-preview {
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--surface);
+    display: block;
+    margin: 0 auto 20px;
+    border: 2px solid var(--border2);
+  }
+  .modal-photo-placeholder {
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    margin: 0 auto 20px;
+    border: 2px solid var(--border2);
+  }
+  .upload-label {
+    display: block;
+    text-align: center;
+    font-size: 12px;
+    color: var(--accent2);
+    cursor: pointer;
+    margin-bottom: 24px;
+    transition: color 0.2s;
+  }
+  .upload-label:hover { color: var(--accent); }
+  #modal-photo-input { display: none; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-cancel {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-cancel:hover { color: var(--text); }
+  .btn-save {
+    flex: 2;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .btn-save:hover { opacity: 0.85; }
+  .btn-delete-confirm {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-delete-confirm:hover { background: rgba(239,68,68,0.2); }
+
+  /* Delete confirm modal */
+  .delete-modal {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 32px;
+    width: 380px;
+    max-width: 95vw;
+    text-align: center;
+  }
+  .delete-modal .del-icon { font-size: 40px; margin-bottom: 16px; }
+  .delete-modal h3 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .delete-modal p  { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+  .delete-modal-actions { display: flex; gap: 10px; }
+
+  /* ── Misc ── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .empty-state svg { width: 48px; height: 48px; opacity: 0.3; margin-bottom: 12px; display: block; margin-left: auto; margin-right: auto; }
+  .section-title { font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 16px; }
+  .confirm-modal { display: none; }
+  .confirm-modal.open { display: flex; }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 9999;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.3s;
+    pointer-events: none;
+    max-width: 320px;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.ok  { border-left: 3px solid var(--green); }
+  #toast.err { border-left: 3px solid var(--red);   }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>AI Staff Monitor</h1>
+    <p>Sign in to access the dashboard</p>
+    <input id="login-user" type="text" placeholder="Username" autocomplete="username">
+    <input id="login-pass" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="login-error" id="login-error"></div>
+    <button class="btn-primary" id="login-btn" onclick="doLogin()">Sign In</button>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="app">
+  <header>
+    <div class="header-left">
+      <div class="logo-dot" id="live-dot"></div>
+      <div>
+        <div class="logo-text">AI Staff Monitor</div>
+        <div class="logo-sub" id="header-org">Loading…</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="fps-badge" id="fps-badge">-- fps</span>
+      <button class="alert-btn" onclick="switchTab('alerts')">
+        🔔 Alerts
+        <span class="alert-dot" id="alert-dot"></span>
+      </button>
+      <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+    </div>
+  </header>
+
+  <nav>
+    <div class="tab active" data-tab="live"      onclick="switchTab('live')">Live</div>
+    <div class="tab"        data-tab="profiles"  onclick="switchTab('profiles')">Profiles</div>
+    <div class="tab"        data-tab="analytics" onclick="switchTab('analytics')">Analytics</div>
+    <div class="tab"        data-tab="alerts"    onclick="switchTab('alerts')">Alerts</div>
+    <div class="tab"        data-tab="settings"  onclick="switchTab('settings')">Settings</div>
+  </nav>
+
+  <div class="content">
+
+    <!-- ── LIVE ── -->
+    <div class="panel active" id="panel-live">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">In Frame Now</div>
+          <div class="stat-value" id="stat-inframe" style="color:var(--accent2)">0</div>
+          <div class="stat-sub">people detected</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Working</div>
+          <div class="stat-value" id="stat-working" style="color:var(--green)">0</div>
+          <div class="stat-sub">focused right now</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Distracted</div>
+          <div class="stat-value" id="stat-distracted" style="color:var(--red)">0</div>
+          <div class="stat-sub">phone / sleeping / eating</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Seen Today</div>
+          <div class="stat-value" id="stat-today" style="color:var(--yellow)">0</div>
+          <div class="stat-sub">total since startup</div>
+        </div>
+      </div>
+
+      <div class="live-layout">
+        <div>
+          <div class="section-title">Camera Feed</div>
+          <div class="camera-card" id="camera-card">
+            <div class="camera-placeholder">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+              </svg>
+              Connecting to camera…
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">In Frame</div>
+          <div class="persons-panel">
+            <div class="persons-panel-header" id="live-count">Updating…</div>
+            <div class="persons-list" id="live-persons-list">
+              <div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="12" cy="7" r="4"/><path d="M5.5 21a9.5 9.5 0 0113 0"/>
+                </svg>
+                No one in frame yet
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PROFILES ── -->
+    <div class="panel" id="panel-profiles">
+      <div class="profiles-toolbar">
+        <input class="search-box" id="profile-search" placeholder="Search by name or ID…" oninput="renderProfiles()">
+        <select class="filter-select" id="profile-filter" onchange="renderProfiles()">
+          <option value="all">All profiles</option>
+          <option value="auto">Unconfirmed only</option>
+          <option value="confirmed">Confirmed only</option>
+        </select>
+      </div>
+      <div class="profiles-grid" id="profiles-grid">
+        <div class="empty-state" style="grid-column:1/-1">Loading profiles…</div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS ── -->
+    <div class="panel" id="panel-analytics">
+      <div class="analytics-controls">
+        <input type="date" class="date-input" id="analytics-date">
+        <button class="btn-outline" onclick="loadAnalytics()">Load</button>
+        <button class="btn-outline" onclick="setToday()">Today</button>
+      </div>
+
+      <!-- Summary table -->
+      <div class="analytics-table-wrap">
+        <table class="analytics-table" id="analytics-table">
+          <thead>
+            <tr>
+              <th>Person</th>
+              <th>Productivity</th>
+              <th style="color:var(--s-working)">Working</th>
+              <th style="color:var(--s-phone)">Phone</th>
+              <th style="color:var(--s-sleeping)">Sleeping</th>
+              <th style="color:var(--s-eating)">Eating</th>
+              <th style="color:var(--s-drinking)">Drinking</th>
+              <th style="color:var(--s-stretching)">Stretching</th>
+              <th style="color:var(--s-idle)">Idle</th>
+              <th>Total</th>
+              <th>Alerts</th>
+            </tr>
+          </thead>
+          <tbody id="analytics-body">
+            <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:32px">Select a date and click Load</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Activity Timeline -->
+      <div class="timeline-section">
+        <h3>Activity Timeline</h3>
+        <div style="display:flex;gap:12px;margin-bottom:16px;align-items:center">
+          <select class="person-select" id="timeline-person">
+            <option value="">Select a person…</option>
+          </select>
+          <button class="btn-outline" onclick="loadTimeline()">Load Timeline</button>
+        </div>
+        <div class="timeline-card">
+          <div class="timeline-list" id="timeline-list">
+            <div class="empty-state">Select a person and click Load Timeline</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ALERTS ── -->
+    <div class="panel" id="panel-alerts">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+        <div class="section-title" style="margin-bottom:0">Distraction Alerts</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="unread-only" onchange="loadAlerts()"> Unread only
+        </label>
+      </div>
+      <div class="alerts-list" id="alerts-list">
+        <div class="empty-state">Loading alerts…</div>
+      </div>
+    </div>
+
+    <!-- ── SETTINGS ── -->
+    <div class="panel" id="panel-settings">
+
+      <div class="settings-section">
+        <h3>Change Password</h3>
+        <p>Update your admin account password</p>
+        <div class="form-group">
+          <label class="form-label">Current Password</label>
+          <input type="password" class="form-input" id="pw-current">
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <input type="password" class="form-input" id="pw-new">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New Password</label>
+          <input type="password" class="form-input" id="pw-confirm">
+        </div>
+        <div class="form-msg" id="pw-msg"></div>
+        <button class="btn-primary" style="width:auto;padding:10px 24px" onclick="changePassword()">Update Password</button>
+      </div>
+
+      <div class="settings-section">
+        <h3>Delete a Profile</h3>
+        <p>Permanently remove a person and all their records</p>
+        <div class="form-group">
+          <label class="form-label">Select Person</label>
+          <select class="form-input" id="delete-person-select" style="cursor:pointer">
+            <option value="">Choose a person…</option>
+          </select>
+        </div>
+        <button class="btn-primary" style="width:auto;padding:10px 24px;background:var(--red)" onclick="showDeleteFromSettings()">Delete Profile</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── Edit Profile Modal ── -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <h2 id="modal-title">Edit Profile</h2>
+    <div class="modal-uid" id="modal-uid"></div>
+
+    <div id="modal-photo-preview-wrap">
+      <div class="modal-photo-placeholder" id="modal-photo-placeholder">👤</div>
+    </div>
+    <label class="upload-label" for="modal-photo-input">📷 Upload better photo</label>
+    <input type="file" id="modal-photo-input" accept="image/*" onchange="previewPhoto(this)">
+
+    <div class="form-group">
+      <label class="form-label">Full Name</label>
+      <input type="text" class="form-input" id="modal-name" placeholder="Enter name">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Role / Position</label>
+      <input type="text" class="form-input" id="modal-role" placeholder="e.g. Teacher, Engineer">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Department</label>
+      <input type="text" class="form-input" id="modal-dept" placeholder="e.g. Computer Science">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveProfile()">Save Changes</button>
+    </div>
+    <div style="margin-top:10px">
+      <button class="btn-sm danger" style="width:100%;padding:9px" onclick="promptDelete(currentEditUid)">🗑 Delete This Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Confirm Modal ── -->
+<div class="modal-overlay confirm-modal" id="delete-modal">
+  <div class="delete-modal">
+    <div class="del-icon">🗑️</div>
+    <h3>Delete Profile?</h3>
+    <p id="delete-modal-msg">This will permanently remove the person and all their activity records. This cannot be undone.</p>
+    <div class="delete-modal-actions">
+      <button class="btn-cancel" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn-delete-confirm" onclick="confirmDelete()">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ── -->
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// Config
+// ═══════════════════════════════════════════════════════════════
+const API = 'http://localhost:8000/api';
+const FACES = 'http://localhost:8000/faces';
+
+// ═══════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════
+let token = localStorage.getItem('monitor_token') || '';
+let allPersons = [];
+let currentEditUid = null;
+let pendingDeleteUid = null;
+let uploadedPhotoFile = null;
+let liveInterval, statsInterval, alertInterval;
+
+// ═══════════════════════════════════════════════════════════════
+// Auth
+// ═══════════════════════════════════════════════════════════════
+async function doLogin() {
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('login-error');
+  const u   = document.getElementById('login-user').value.trim();
+  const p   = document.getElementById('login-pass').value;
+
+  if (!u || !p) { err.textContent = 'Enter username and password'; return; }
+
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  err.textContent = '';
+
+  try {
+    const fd = new FormData();
+    fd.append('username', u); fd.append('password', p);
+    const r = await fetch(`${API}/auth/login`, { method: 'POST', body: fd });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Login failed');
+    const d = await r.json();
+    token = d.access_token;
+    localStorage.setItem('monitor_token', token);
+    showApp();
+  } catch(e) {
+    err.textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign In';
+  }
+}
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('login-user').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('login-pass').focus(); });
+
+function doLogout() {
+  localStorage.removeItem('monitor_token');
+  token = '';
+  stopPolling();
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+async function api(path, opts={}) {
+  const r = await fetch(`${API}${path}`, {
+    ...opts,
+    headers: { ...opts.headers, 'Authorization': `Bearer ${token}` }
+  });
+  if (r.status === 401) { doLogout(); throw new Error('Session expired'); }
+  if (!r.ok) { const d = await r.json().catch(()=>{}); throw new Error(d?.detail || `HTTP ${r.status}`); }
+  return r.json();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// App
+// ═══════════════════════════════════════════════════════════════
+async function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+
+  setToday();
+  await loadPersons();
+  startCamera();
+  startPolling();
+  loadAlerts();
+}
+
+// Auto-login if token exists
+if (token) showApp();
+
+// ═══════════════════════════════════════════════════════════════
+// Tabs
+// ═══════════════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => {
+    p.classList.toggle('active', p.id === `panel-${name}`);
+  });
+  if (name === 'profiles')  { loadPersons(); renderProfiles(); }
+  if (name === 'alerts')    { loadAlerts(); }
+  if (name === 'analytics') { loadAnalytics(); }
+  if (name === 'settings')  { populateDeleteSelect(); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Camera
+// ═══════════════════════════════════════════════════════════════
+function startCamera() {
+  const card = document.getElementById('camera-card');
+  const img = document.createElement('img');
+  img.src = `${API.replace('/api','')}/api/stream/CAM-01`;
+  img.alt = 'Live Feed';
+  img.onerror = () => { card.innerHTML = `<div class="camera-placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>Camera offline or not connected</div>`; };
+  card.innerHTML = '';
+  card.appendChild(img);
+  // Camera label
+  const label = document.createElement('div');
+  label.className = 'camera-label';
+  label.textContent = '● LIVE  CAM-01';
+  card.appendChild(label);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Polling
+// ═══════════════════════════════════════════════════════════════
+function startPolling() {
+  liveInterval  = setInterval(pollLive,   2000);
+  alertInterval = setInterval(pollAlerts, 15000);
+  pollLive();
+}
+
+function stopPolling() {
+  clearInterval(liveInterval);
+  clearInterval(alertInterval);
+}
+
+async function pollLive() {
+  try {
+    const [stats, persons] = await Promise.all([
+      api('/live/stats'),
+      api('/live/persons'),
+    ]);
+
+    document.getElementById('stat-inframe').textContent   = persons.length;
+    document.getElementById('stat-working').textContent   = stats.currently_working    ?? 0;
+    document.getElementById('stat-distracted').textContent= stats.currently_distracted ?? 0;
+    document.getElementById('stat-today').textContent     = stats.total_seen_today     ?? 0;
+    document.getElementById('fps-badge').textContent      = `${stats.fps ?? '--'} fps`;
+    document.getElementById('live-count').textContent     = `${persons.length} person${persons.length!==1?'s':''} in frame`;
+
+    renderLivePersons(persons);
+  } catch(e) {
+    // Silently ignore; may just be camera not ready
+  }
+}
+
+async function pollAlerts() {
+  try {
+    const alerts = await api('/alerts?unread_only=true');
+    const dot = document.getElementById('alert-dot');
+    dot.style.display = alerts.length > 0 ? 'block' : 'none';
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Status helpers
+// ═══════════════════════════════════════════════════════════════
+const STATUS_EMOJI = {
+  working: '💼', phone: '📱', sleeping: '😴',
+  eating: '🍽️', drinking: '☕', stretching: '🤸',
+  idle: '💭', absent: '👻'
+};
+const STATUS_COLOR = {
+  working: 'var(--s-working)', phone: 'var(--s-phone)', sleeping: 'var(--s-sleeping)',
+  eating: 'var(--s-eating)', drinking: 'var(--s-drinking)', stretching: 'var(--s-stretching)',
+  idle: 'var(--s-idle)', absent: 'var(--s-absent)'
+};
+function statusPill(s) {
+  const c = STATUS_COLOR[s] || 'var(--muted)';
+  const e = STATUS_EMOJI[s] || '❓';
+  return `<span class="status-pill" style="background:${c}18;color:${c}">${e} ${s}</span>`;
+}
+function sinceText(iso) {
+  if (!iso) return '';
+  const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s/60)}m`;
+  return `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m`;
+}
+function photoSrc(path) {
+  if (!path) return null;
+  const file = path.split('/').pop();
+  return `${FACES}/${file}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Live persons list
+// ═══════════════════════════════════════════════════════════════
+function renderLivePersons(persons) {
+  const list = document.getElementById('live-persons-list');
+  if (!persons.length) {
+    list.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a9.5 9.5 0 0113 0"/></svg>No one in frame</div>`;
+    return;
+  }
+  list.innerHTML = persons.map(p => {
+    const src = photoSrc(p.profile_pic);
+    const avatar = src
+      ? `<div class="person-avatar"><img src="${src}" onerror="this.parentElement.innerHTML='👤'"></div>`
+      : `<div class="person-avatar">👤</div>`;
+    return `<div class="person-card">
+      ${avatar}
+      <div class="person-info">
+        <div class="person-name">${p.name || 'Unnamed'}</div>
+        <div class="person-uid">${p.uid} · ${sinceText(p.status_since)}</div>
+      </div>
+      ${statusPill(p.status)}
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Persons / Profiles
+// ═══════════════════════════════════════════════════════════════
+async function loadPersons() {
+  try {
+    allPersons = await api('/persons');
+    renderProfiles();
+    populateDeleteSelect();
+    populateTimelineSelect();
+  } catch(e) {}
+}
+
+function renderProfiles() {
+  const q   = document.getElementById('profile-search').value.toLowerCase();
+  const fil = document.getElementById('profile-filter').value;
+  const grid = document.getElementById('profiles-grid');
+
+  let list = allPersons;
+  if (fil !== 'all') list = list.filter(p => p.status === fil);
+  if (q) list = list.filter(p =>
+    (p.name||'').toLowerCase().includes(q) || p.uid.toLowerCase().includes(q) ||
+    (p.role||'').toLowerCase().includes(q)
+  );
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a9.5 9.5 0 0113 0"/></svg>No profiles found</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(p => {
+    const src = photoSrc(p.profile_pic);
+    const badge = p.status === 'confirmed'
+      ? `<span class="profile-status-badge" style="background:rgba(34,197,94,0.15);color:var(--green)">✓ Confirmed</span>`
+      : `<span class="profile-status-badge" style="background:rgba(234,179,8,0.15);color:var(--yellow)">Auto</span>`;
+    const photo = src
+      ? `<img src="${src}" alt="Profile" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+      : '';
+    return `<div class="profile-card">
+      <div class="profile-photo-wrap">
+        ${photo}
+        <div class="profile-photo-placeholder" style="${src?'display:none':''}">👤</div>
+        ${badge}
+      </div>
+      <div class="profile-body">
+        <div class="profile-uid">${p.uid}</div>
+        <div class="profile-name">${p.name || 'Unnamed Person'}</div>
+        <div class="profile-role">${p.role || (p.department ? p.department : 'No role assigned')}</div>
+        <div class="profile-actions">
+          <button class="btn-sm" onclick="openEditModal('${p.uid}')">✏️ Edit</button>
+          <button class="btn-sm danger" onclick="promptDelete('${p.uid}')">🗑</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Edit Modal
+// ═══════════════════════════════════════════════════════════════
+function openEditModal(uid) {
+  const p = allPersons.find(x => x.uid === uid);
+  if (!p) return;
+  currentEditUid = uid;
+  uploadedPhotoFile = null;
+
+  document.getElementById('modal-title').textContent = p.name || `Edit ${uid}`;
+  document.getElementById('modal-uid').textContent   = uid;
+  document.getElementById('modal-name').value = p.name || '';
+  document.getElementById('modal-role').value = p.role || '';
+  document.getElementById('modal-dept').value = p.department || '';
+
+  const wrap = document.getElementById('modal-photo-preview-wrap');
+  const src  = photoSrc(p.profile_pic);
+  if (src) {
+    wrap.innerHTML = `<img class="modal-photo-preview" id="modal-photo-preview" src="${src}" onerror="this.outerHTML='<div class=modal-photo-placeholder id=modal-photo-preview>👤</div>'">`;
+  } else {
+    wrap.innerHTML = `<div class="modal-photo-placeholder" id="modal-photo-preview">👤</div>`;
+  }
+
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('edit-modal').classList.remove('open');
+  currentEditUid = null;
+  uploadedPhotoFile = null;
+}
+
+function previewPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  uploadedPhotoFile = file;
+  const url = URL.createObjectURL(file);
+  const wrap = document.getElementById('modal-photo-preview-wrap');
+  wrap.innerHTML = `<img class="modal-photo-preview" id="modal-photo-preview" src="${url}">`;
+}
+
+async function saveProfile() {
+  const uid  = currentEditUid;
+  const name = document.getElementById('modal-name').value.trim();
+  const role = document.getElementById('modal-role').value.trim();
+  const dept = document.getElementById('modal-dept').value.trim();
+
+  try {
+    // Update text fields
+    await api(`/persons/${uid}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name || null, role: role || null, department: dept || null })
+    });
+
+    // Upload photo if one was chosen
+    if (uploadedPhotoFile) {
+      const fd = new FormData();
+      fd.append('file', uploadedPhotoFile);
+      await fetch(`${API}/persons/${uid}/photo`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: fd
+      });
+    }
+
+    closeModal();
+    await loadPersons();
+    toast('Profile saved successfully', 'ok');
+  } catch(e) {
+    toast(`Save failed: ${e.message}`, 'err');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Delete
+// ═══════════════════════════════════════════════════════════════
+function promptDelete(uid) {
+  const p = allPersons.find(x => x.uid === uid);
+  pendingDeleteUid = uid;
+  document.getElementById('delete-modal-msg').textContent =
+    `This will permanently remove ${p?.name || uid} and all their activity records. This cannot be undone.`;
+  document.getElementById('delete-modal').classList.add('open');
+  // Close edit modal if open
+  document.getElementById('edit-modal').classList.remove('open');
+}
+
+function closeDeleteModal() {
+  document.getElementById('delete-modal').classList.remove('open');
+  pendingDeleteUid = null;
+}
+
+async function confirmDelete() {
+  const uid = pendingDeleteUid;
+  if (!uid) return;
+  try {
+    await api(`/persons/${uid}`, { method: 'DELETE' });
+    closeDeleteModal();
+    await loadPersons();
+    toast(`${uid} deleted`, 'ok');
+  } catch(e) {
+    toast(`Delete failed: ${e.message}`, 'err');
+  }
+}
+
+function showDeleteFromSettings() {
+  const uid = document.getElementById('delete-person-select').value;
+  if (!uid) { toast('Select a person first', 'err'); return; }
+  promptDelete(uid);
+}
+
+function populateDeleteSelect() {
+  const sel = document.getElementById('delete-person-select');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Choose a person…</option>' +
+    allPersons.map(p => `<option value="${p.uid}" ${p.uid===cur?'selected':''}>${p.name || p.uid}${p.name?' ('+p.uid+')':''}</option>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Analytics
+// ═══════════════════════════════════════════════════════════════
+function setToday() {
+  const d = document.getElementById('analytics-date');
+  if (d) d.value = new Date().toISOString().slice(0,10);
+}
+
+function hrs(n) { return n == null ? '—' : n.toFixed(2) + 'h'; }
+function dot(color) { return `<span class="activity-dot" style="background:${color}"></span>`; }
+
+async function loadAnalytics() {
+  const dateStr = document.getElementById('analytics-date').value;
+  if (!dateStr) { setToday(); return; }
+
+  const body = document.getElementById('analytics-body');
+  body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:32px">Loading…</td></tr>`;
+
+  try {
+    const data = await api(`/analytics/daily?date_str=${dateStr}`);
+
+    if (!data.length) {
+      body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:32px">No data for ${dateStr}</td></tr>`;
+      return;
+    }
+
+    // Sort by productivity descending
+    data.sort((a,b) => b.productivity_pct - a.productivity_pct);
+
+    body.innerHTML = data.map(r => {
+      const pct = r.productivity_pct ?? 0;
+      const pctColor = pct >= 70 ? 'var(--green)' : pct >= 40 ? 'var(--yellow)' : 'var(--red)';
+      return `<tr>
+        <td>
+          <div style="font-weight:500;font-size:13px">${r.name}</div>
+          <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace">${r.uid}</div>
+        </td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px">
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-fill" style="width:${pct}%;background:${pctColor}"></div>
+            </div>
+            <span style="color:${pctColor};font-family:'DM Mono',monospace;font-size:12px;font-weight:500">${pct}%</span>
+          </div>
+        </td>
+        <td><div class="hours-cell">${dot('var(--s-working)')} ${hrs(r.working_hours)}</div></td>
+        <td><div class="hours-cell">${dot('var(--s-phone)')} ${hrs(r.phone_hours)}</div></td>
+        <td><div class="hours-cell">${dot('var(--s-sleeping)')} ${hrs(r.sleeping_hours)}</div></td>
+        <td><div class="hours-cell">${dot('var(--s-eating)')} ${hrs(r.eating_hours)}</div></td>
+        <td><div class="hours-cell">${dot('var(--s-drinking)')} ${hrs(r.drinking_hours)}</div></td>
+        <td><div class="hours-cell">${dot('var(--s-stretching)')} ${hrs(r.stretching_hours)}</div></td>
+        <td><div class="hours-cell">${dot('var(--s-idle)')} ${hrs(r.idle_hours)}</div></td>
+        <td style="font-family:'DM Mono',monospace;font-size:12px">${hrs(r.total_hours)}</td>
+        <td><span style="background:rgba(239,68,68,0.12);color:var(--red);padding:2px 8px;border-radius:8px;font-size:11px">${r.distraction_count}</span></td>
+      </tr>`;
+    }).join('');
+
+  } catch(e) {
+    body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--red);padding:32px">${e.message}</td></tr>`;
+  }
+}
+
+// ── Timeline ──
+function populateTimelineSelect() {
+  const sel = document.getElementById('timeline-person');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Select a person…</option>' +
+    allPersons.map(p => `<option value="${p.uid}" ${p.uid===cur?'selected':''}>${p.name || p.uid}${p.name?' ('+p.uid+')':''}</option>`).join('');
+}
+
+async function loadTimeline() {
+  const uid     = document.getElementById('timeline-person').value;
+  const dateStr = document.getElementById('analytics-date').value || new Date().toISOString().slice(0,10);
+  const list    = document.getElementById('timeline-list');
+
+  if (!uid) { toast('Select a person first', 'err'); return; }
+
+  list.innerHTML = `<div class="empty-state">Loading…</div>`;
+
+  try {
+    const logs = await api(`/analytics/person/${uid}/activity_log?date_str=${dateStr}`);
+
+    if (!logs.length) {
+      list.innerHTML = `<div class="empty-state">No activity logged for this date</div>`;
+      return;
+    }
+
+    list.innerHTML = logs.map(l => {
+      const c   = STATUS_COLOR[l.status] || 'var(--muted)';
+      const e   = STATUS_EMOJI[l.status] || '❓';
+      const t   = new Date(l.started_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      const dur = l.duration_seconds != null
+        ? l.duration_seconds >= 60
+          ? `${Math.floor(l.duration_seconds/60)}m ${Math.floor(l.duration_seconds%60)}s`
+          : `${Math.floor(l.duration_seconds)}s`
+        : 'ongoing';
+      return `<div class="timeline-item">
+        <div class="timeline-time">${t}</div>
+        <span class="activity-dot" style="background:${c}"></span>
+        <div class="timeline-status">${statusPill(l.status)}</div>
+        <div class="timeline-dur">${dur}</div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    list.innerHTML = `<div class="empty-state" style="color:var(--red)">${e.message}</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Alerts
+// ═══════════════════════════════════════════════════════════════
+const ALERT_ICON = { phone:'📱', sleeping:'😴', eating:'🍽️', drinking:'☕', working:'💼', idle:'💭' };
+
+async function loadAlerts() {
+  const unreadOnly = document.getElementById('unread-only')?.checked;
+  const list = document.getElementById('alerts-list');
+  list.innerHTML = `<div class="empty-state">Loading…</div>`;
+
+  try {
+    const alerts = await api(`/alerts${unreadOnly ? '?unread_only=true' : ''}`);
+
+    if (!alerts.length) {
+      list.innerHTML = `<div class="empty-state">No alerts ${unreadOnly ? '(unread)' : ''}</div>`;
+      document.getElementById('alert-dot').style.display = 'none';
+      return;
+    }
+
+    const unreadCount = alerts.filter(a => !a.is_read).length;
+    document.getElementById('alert-dot').style.display = unreadCount > 0 ? 'block' : 'none';
+
+    list.innerHTML = alerts.map(a => `
+      <div class="alert-card ${a.is_read ? 'read' : ''}" id="alert-${a.id}">
+        <div class="alert-icon">${ALERT_ICON[a.alert_type] || '⚠️'}</div>
+        <div class="alert-body">
+          <div class="alert-msg">${a.message}</div>
+          <div class="alert-meta">${a.person_name || a.person_uid || 'Unknown'} · ${new Date(a.triggered_at).toLocaleString()}</div>
+        </div>
+        ${!a.is_read ? `<button class="alert-read-btn" onclick="markRead(${a.id})">Mark read</button>` : '<span style="font-size:11px;color:var(--muted)">Read</span>'}
+      </div>`).join('');
+  } catch(e) {
+    list.innerHTML = `<div class="empty-state" style="color:var(--red)">${e.message}</div>`;
+  }
+}
+
+async function markRead(id) {
+  try {
+    await api(`/alerts/${id}/read`, { method: 'POST' });
+    document.getElementById(`alert-${id}`)?.classList.add('read');
+    // Update dot
+    const unread = document.querySelectorAll('.alert-card:not(.read)').length;
+    document.getElementById('alert-dot').style.display = unread > 0 ? 'block' : 'none';
+    // Remove the button
+    document.querySelector(`#alert-${id} .alert-read-btn`)?.remove();
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Settings
+// ═══════════════════════════════════════════════════════════════
+async function changePassword() {
+  const cur  = document.getElementById('pw-current').value;
+  const nw   = document.getElementById('pw-new').value;
+  const conf = document.getElementById('pw-confirm').value;
+  const msg  = document.getElementById('pw-msg');
+
+  msg.textContent = ''; msg.className = 'form-msg';
+
+  if (!cur || !nw) { msg.textContent = 'Fill in all fields'; msg.className = 'form-msg err'; return; }
+  if (nw !== conf) { msg.textContent = 'New passwords do not match'; msg.className = 'form-msg err'; return; }
+  if (nw.length < 8) { msg.textContent = 'Password must be at least 8 characters'; msg.className = 'form-msg err'; return; }
+
+  try {
+    await api('/auth/password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password: cur, new_password: nw })
+    });
+    msg.textContent = '✓ Password updated successfully';
+    msg.className = 'form-msg ok';
+    document.getElementById('pw-current').value = '';
+    document.getElementById('pw-new').value = '';
+    document.getElementById('pw-confirm').value = '';
+    toast('Password updated', 'ok');
+  } catch(e) {
+    msg.textContent = e.message;
+    msg.className = 'form-msg err';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Toast
+// ═══════════════════════════════════════════════════════════════
+let toastTimer;
+function toast(msg, type='ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// Close modals on overlay click
+document.getElementById('edit-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.getElementById('delete-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeDeleteModal();
+});
+
+// Escape key
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeDeleteModal(); }
+});
+</script>
+</body>
+</html>

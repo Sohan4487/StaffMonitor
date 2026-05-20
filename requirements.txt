@@ -1,0 +1,33 @@
+# ============================================================
+# AI Staff Monitor - Python Dependencies
+# Install with: pip install -r requirements.txt
+# ============================================================
+
+# Core AI / Computer Vision
+opencv-python==4.9.0.80          # Camera feed + frame processing
+ultralytics==8.1.0               # YOLOv8 - detect persons, phones, sleeping
+mediapipe==0.10.9                 # Pose detection (head down = sleeping)
+face-recognition==1.3.0           # 128-point face embeddings
+dlib==19.24.6                     # Required by face-recognition
+numpy==1.26.4                     # Array math
+Pillow==10.2.0                    # Image processing
+
+# Backend API
+fastapi==0.110.0                  # REST API framework
+uvicorn==0.27.1                   # ASGI server to run FastAPI
+python-multipart==0.0.9           # File uploads (profile pictures)
+python-dotenv==1.0.1              # Load .env config
+pydantic==2.6.3                   # Data validation
+
+# Database
+sqlalchemy==2.0.28                # ORM - works with SQLite locally
+aiosqlite==0.20.0                 # Async SQLite
+
+# Scheduling & Utilities
+apscheduler==3.10.4               # Periodic report generation
+python-jose==3.3.0                # JWT tokens for auth
+passlib==1.7.4                    # Password hashing
+bcrypt==4.1.2                     # Password hashing backend
+
+# Email Alerts (optional)
+aiosmtplib==3.0.1                 # Async email sending
